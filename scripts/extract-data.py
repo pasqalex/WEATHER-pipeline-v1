@@ -79,9 +79,8 @@ def extractData(configSource: dict, saveTo: str) -> str:
         except requests.exceptions.JSONDecodeError as e:
             logger.error("Raw response: %s", response.text[:500])
             raise ValueError(f"API didn't return JSON") from e
-            
-
-        with open(saveTo, "w", encoding="utf-8") as file:
+        
+        with open(saveTo, 'w', encoding='UTF-8') as file:
             json.dump(data, file, ensure_ascii=False)
 
         logger.info("Data saved to %s", saveTo)
@@ -107,7 +106,7 @@ if __name__ == "__main__":
     successCount = 0
     failedSources = []
 
-    startTime = datetime.now()
+    startTime = datetime.now(timezone.utc)
     
     dateNow = datetime.now(timezone.utc)
 
@@ -122,7 +121,7 @@ if __name__ == "__main__":
             logger.error("API [ %s ] -- failed with error: %s", sourceName, e)
             failedSources.append(sourceName)
 
-    endTime = datetime.now()
+    endTime = datetime.now(timezone.utc)
     
     logger.info(f"Result: SUCCESS - {successCount}; FAILED - {len(failedSources)}; TIME - {endTime - startTime}")
     if failedSources:
