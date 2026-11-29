@@ -36,3 +36,6 @@ airflow/webserver_config.py
 .idea/
 *.swp
 .DS_Store
+
+
+scripts/test.py
