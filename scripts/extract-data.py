@@ -78,7 +78,7 @@ def extractData(configSource: dict, saveTo: str) -> str:
             logger.info("JSON parsed SUCCESSFULLY")
         except requests.exceptions.JSONDecodeError as e:
             logger.error("Raw response: %s", response.text[:500])
-            raise ValueError(f"API didn't return JSON") from e
+            raise ValueError("API didn't return JSON") from e
         
         with open(saveTo, 'w', encoding='UTF-8') as file:
             json.dump(data, file, ensure_ascii=False)
