@@ -19,5 +19,14 @@ services:
     security_opt:
       - no-new-privileges=true
 
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_DB: ${DB_NAME}
+
 volumes:
   weather_pgdata:
