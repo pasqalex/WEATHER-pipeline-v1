@@ -13,41 +13,15 @@ from requests.adapters import HTTPAdapter
 from datetime import datetime, timezone
 
 from logging_config import configure_logging
+from decorators import timeit_decorator, retry, handle_error
 
 load_dotenv()
 configure_logging()
 logger = logging.getLogger(__name__)
 
 
-def timeit_decorator(function):
-    @functools.wraps(function)
-    def wrapper(*args, **kwargs):
-        logger.info(f"START {function.__name__}:")
-
-        start_time = time.perf_counter()
-
-        result = function(*args, **kwargs)
-
-        logger.info(f'Function [{function.__name__}] completed successfully in {time.perf_counter() - start_time:.4f} seconds')
-        return result
-    return wrapper
-
-
-def retry(max_attemps=5, delay=1):
-    def decorator(function):
-        @functools.wraps(function)
-        def wrapper(*args, **kwargs):
-            for attemp in range(1, max_attemps + 1):
-                try:
-                    return function(*args, **kwargs)
-                except Exception as e:
-                    if attemp == max_attemps:
-                        raise e
-                    time.sleep(delay)
-        return wrapper
-    return decorator
-
 @timeit_decorator
+@handle_error
 def fetch_data(
         config_source: dict
     ) -> str:
@@ -85,7 +59,7 @@ def fetch_data(
         logger.info("API return OK file")
     return raw_data
 
-
+@handle_error
 def parse_data(
         raw_data: str
     ) -> dict:
@@ -97,7 +71,7 @@ def parse_data(
         raise ValueError("API didn't return JSON") from e
     return json_data
 
-
+@handle_error
 def save_data(
         json_data, file_path: str
     ) -> None:
