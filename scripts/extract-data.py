@@ -3,6 +3,9 @@ import requests
 import logging
 import json
 import yaml
+import time
+import functools
+
 
 from dotenv import load_dotenv
 from urllib3.util.retry import Retry
@@ -17,7 +20,21 @@ configure_logging()
 logger = logging.getLogger(__name__)
 
 
-def extractData(configSource: dict, saveTo: str) -> str:
+def timeit_decorator(function):
+    @functools.wraps(function)
+    def wrapper(*args, **kwargs):
+        logger.info(f"START {function.__name__}:")
+
+        start_time = time.perf_counter()
+
+        result = function(*args, **kwargs)
+
+        logger.info(f'Function [{function.__name__}] completed successfully in {time.perf_counter() - start_time:.4f} seconds')
+        return result
+    return wrapper
+
+@timeit_decorator
+def extract_data(configSource: dict, saveTo: str) -> str:
     """Download data from one API and save raw JSON to disk
 
     Reads source config file with URL, parameters, timeout and token.
@@ -30,8 +47,6 @@ def extractData(configSource: dict, saveTo: str) -> str:
     Return:
         Path to the saved file
     """
-
-    logger.info("START EXTRACTION...")
 
     url = configSource["url"]
     parameters = {**configSource["parameters"]}
@@ -105,15 +120,12 @@ if __name__ == "__main__":
 
     successCount = 0
     failedSources = []
-
-    startTime = datetime.now(timezone.utc)
     
-    dateNow = datetime.now(timezone.utc)
 
     for sourceName, config in sources.items(): 
         try:
-            filePath = os.path.join(rawDir, f"{sourceName}-{dateNow.strftime('%Y-%m-%d_%H-%M')}.json")
-            extractData(config, filePath)
+            filePath = os.path.join(rawDir, f"{sourceName}-{datetime.now(timezone.utc).strftime('%Y-%m-%d_%H-%M')}.json")
+            extract_data(config, filePath)
             # loadToDB(filePath)
             successCount += 1
             logger.info("API [ %s ] -- done", sourceName)
@@ -121,8 +133,7 @@ if __name__ == "__main__":
             logger.error("API [ %s ] -- failed with error: %s", sourceName, e)
             failedSources.append(sourceName)
 
-    endTime = datetime.now(timezone.utc)
     
-    logger.info(f"Result: SUCCESS - {successCount}; FAILED - {len(failedSources)}; TIME - {endTime - startTime}")
+    logger.info(f"Result: SUCCESS - {successCount}; FAILED - {len(failedSources)};")
     if failedSources:
         logger.warning("Failed API: [ %s ]", failedSources)
