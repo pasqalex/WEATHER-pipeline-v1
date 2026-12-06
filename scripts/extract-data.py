@@ -3,8 +3,8 @@ import requests
 import logging
 import json
 import yaml
-import time
 import functools
+import sys
 
 
 from dotenv import load_dotenv
@@ -34,15 +34,15 @@ def fetch_data(
     logger.info("Making a request to a URL: %s", url)
 
     with requests.Session() as session:
-        retryStrategy = Retry(
+        retry_strategy = Retry(
             total=10,
             backoff_factor=1,
             status_forcelist=[429, 500, 502, 503, 504],
             allowed_methods=["GET"]
         )
 
-        session.mount("https://", HTTPAdapter(max_retries=retryStrategy))
-        session.mount("http://", HTTPAdapter(max_retries=retryStrategy))
+        session.mount("https://", HTTPAdapter(max_retries=retry_strategy))
+        session.mount("http://", HTTPAdapter(max_retries=retry_strategy))
 
         response = session.get(
             url,
@@ -62,7 +62,7 @@ def fetch_data(
 @handle_error
 def parse_data(
         raw_data: str
-    ) -> dict:
+    ) -> Any:
     try:
         json_data = json.loads(raw_data)
         logger.info("JSON parsed SUCCESSFULLY")
@@ -95,7 +95,7 @@ if __name__ == "__main__":
                 raise ValueError(f"Config file at {config_path} is EMPTY")
     except FileNotFoundError:
         logger.error("Config file not found at %s", config_path)
-        exit(1)
+        sys.exit(1)
 
     success_count = 0
     failed_sources = []
@@ -127,6 +127,7 @@ if __name__ == "__main__":
             failed_sources.append(source_name)
 
     
-    logger.info(f"Result: SUCCESS - {success_count}; FAILED - {len(failed_sources)};")
+    logger.info("Result: SUCCESS - %s; FAILED - %s;", success_count, len(failed_sources))
     if failed_sources:
         logger.warning("Failed API: [ %s ]", failed_sources)
+        sys.exit(1)
