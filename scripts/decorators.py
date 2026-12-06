@@ -2,8 +2,6 @@ import logging
 import functools
 import time
 
-from logging_config import configure_logging
-
 logger = logging.getLogger(__name__)
 
 def timeit_decorator(function):
@@ -13,9 +11,10 @@ def timeit_decorator(function):
 
         start_time = time.perf_counter()
 
-        result = function(*args, **kwargs)
-
-        logger.info(f'Function [{function.__name__}] completed successfully in {time.perf_counter() - start_time:.4f} seconds')
+        try:
+            result = function(*args, **kwargs)
+        finally:
+            logger.info(f'Function [{function.__name__}] finished in {time.perf_counter() - start_time:.4f} seconds')
         return result
     return wrapper
 
@@ -29,7 +28,7 @@ def retry(max_attemps=5, delay=1):
                     return function(*args, **kwargs)
                 except Exception as e:
                     if attemp == max_attemps:
-                        raise e
+                        raise
                     time.sleep(delay)
         return wrapper
     return decorator
@@ -40,6 +39,6 @@ def handle_error(function):
         try:
             return function(*args, **kwargs)
         except Exception as e:
-            logger.error(f'Function: [{function.__name__}] failed with error: [{type(e).__name__}] -> {e}')
+            logger.error(f'Function: [{function.__name__}] failed with error: [{type(e).__name__}]')
             raise
     return wrapper
