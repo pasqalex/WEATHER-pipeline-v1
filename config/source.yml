@@ -1,7 +1,9 @@
 openweather:
   url: "https://api.openweathermap.org/data/2.5/weather"
-  token_env: "OPENWEATHER_TOKEN"
-  timeout: 10
+  auth:
+    token_env: "OPENWEATHER_TOKEN"
+  options:
+    timeout: 10
   parameters:
     lat: 43.0
     lon: 143.35
