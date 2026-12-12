@@ -12,7 +12,8 @@ openweather:
 
 openmeteo:
   url: "https://api.open-meteo.com/v1/forecast"
-  timeout: 10
+  options:
+    timeout: 10
   parameters:
     latitude: 43.0
     longitude: 143.35
