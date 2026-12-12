@@ -5,6 +5,7 @@ import json
 import yaml
 import functools
 import sys
+import pathlib
 
 
 from dotenv import load_dotenv
@@ -97,11 +98,11 @@ def save_data(
 
 if __name__ == "__main__":
 
-    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-    PROJECT_ROOT = os.path.dirname(BASE_DIR)
-    config_path = os.path.join(PROJECT_ROOT, "config", "source.yml")
-    raw_dir = os.path.join(PROJECT_ROOT, "data", "raw")
-    os.makedirs(raw_dir, exist_ok=True)
+    BASE_DIR = pathlib.Path(__file__).resolve()
+    PROJECT_ROOT = BASE_DIR.parents[1]
+    config_path = PROJECT_ROOT.joinpath('config', 'source.yml')
+    raw_dir = PROJECT_ROOT.joinpath('data', 'raw')
+    raw_dir.mkdir(parents=True, exist_ok=True)
     try:
         with open(config_path, "r", encoding="utf-8") as file:
             sources = yaml.safe_load(file)
