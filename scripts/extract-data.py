@@ -20,33 +20,36 @@ load_dotenv()
 configure_logging()
 logger = logging.getLogger(__name__)
 
+BASE_DIR = pathlib.Path(__file__).resolve()
+PROJECT_ROOT = BASE_DIR.parents[1]
+CONFIG_PATH = PROJECT_ROOT.joinpath('config', 'source.yml')
+RAW_DIR = PROJECT_ROOT.joinpath('data', 'raw')
+
+
+
+
+def read_config() -> dict:
+
+    if not CONFIG_PATH.exists():
+        raise FileNotFoundError(f'Config gile not found at {CONFIG_PATH}')
+
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as file:
+            sources = yaml.safe_load(file)
+            if not sources:
+                raise ValueError(f"Config file at {CONFIG_PATH} is EMPTY")
+    except (FileNotFoundError, ValueError):
+        logger.error("Config file not found at %s", CONFIG_PATH)
+        sys.exit(1)
+    return sources
 
 @timeit_decorator
 @handle_error
 def fetch_data(
-        config_source: dict
+        url: str, parameters: dict, timeout: int
     ) -> str:
 
-    url = config_source['url']
-    parameters = config_source.get('parameters', {}).copy()
-    auth = config_source.get('auth', {}).copy()
-    options = config_source.get('options', {}).copy()
-
-    timeout = options.get('timeout') or 5
-
-    token = None
-
-    if auth:
-        token_name = auth['token_env']
-        token = os.getenv(token_name)
-        if not token:
-            raise ValueError(f"Token {token_name} NOT FOUND in .env")
-        parameters['appid'] = token
-
-    logger.debug("With parameters: %s, %s", parameters, options)
-
     logger.info("Making a request to a URL: %s", url)
-
 
     with requests.Session() as session:
         retry_strategy = Retry(
@@ -98,29 +101,36 @@ def save_data(
 
 if __name__ == "__main__":
 
-    BASE_DIR = pathlib.Path(__file__).resolve()
-    PROJECT_ROOT = BASE_DIR.parents[1]
-    config_path = PROJECT_ROOT.joinpath('config', 'source.yml')
-    raw_dir = PROJECT_ROOT.joinpath('data', 'raw')
-    raw_dir.mkdir(parents=True, exist_ok=True)
     try:
-        with open(config_path, "r", encoding="utf-8") as file:
-            sources = yaml.safe_load(file)
-            if not sources:
-                raise ValueError(f"Config file at {config_path} is EMPTY")
-    except (FileNotFoundError, ValueError):
-        logger.error("Config file not found at %s", config_path)
+        sources = read_config()
+    except Exception as e:
+        logger.critical(f'Failed to load config: {e}')
         sys.exit(1)
+
+    RAW_DIR.mkdir(parents=True, exist_ok=True)
 
     success_count = 0
     failed_sources = []
-    
 
-    for source_name, config in sources.items(): 
+    for source_name, config in sources.items():
         try:
-            file_path = os.path.join(raw_dir, f"{source_name}-{datetime.now(timezone.utc).strftime('%Y-%m-%d_%H-%M')}.json")
+            parameters = config.get('parameters', {}).copy()
+            auth = config.get('auth', {}).copy()
+            url = config['url']
+            timeout = config.get('options', {}).get('timeout') or 5
 
-            raw_data = fetch_data(config)
+            token = None
+
+            if auth:
+                token_name = auth['token_env']
+                token = os.getenv(token_name)
+                if not token:
+                    raise ValueError(f'Token {token_name} NOT FOUND in .env')
+                parameters['appid'] = token
+
+            file_path = os.path.join(RAW_DIR, f"{source_name}-{datetime.now(timezone.utc).strftime('%Y-%m-%d_%H-%M')}.json")
+
+            raw_data = fetch_data(url, parameters, timeout)
             json_data = parse_data(raw_data)
             save_data(json_data, file_path)
             success_count += 1
