@@ -25,13 +25,27 @@ logger = logging.getLogger(__name__)
 def fetch_data(
         config_source: dict
     ) -> str:
-    url = config_source['url']
-    parameters = {**config_source['parameters']}
-    timeout = config_source['timeout']
 
-    logger.debug("With parameters: %s, %s", parameters, timeout)
+    url = config_source['url']
+    parameters = config_source.get('parameters', {}).copy()
+    auth = config_source.get('auth', {}).copy()
+    options = config_source.get('options', {}).copy()
+
+    timeout = options.get('timeout') or 5
+
+    token = None
+
+    if auth:
+        token_name = auth['token_env']
+        token = os.getenv(token_name)
+        if not token:
+            raise ValueError(f"Token {token_name} NOT FOUND in .env")
+        parameters['appid'] = token
+
+    logger.debug("With parameters: %s, %s", parameters, options)
 
     logger.info("Making a request to a URL: %s", url)
+
 
     with requests.Session() as session:
         retry_strategy = Retry(
@@ -93,7 +107,7 @@ if __name__ == "__main__":
             sources = yaml.safe_load(file)
             if not sources:
                 raise ValueError(f"Config file at {config_path} is EMPTY")
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):
         logger.error("Config file not found at %s", config_path)
         sys.exit(1)
 
@@ -104,22 +118,10 @@ if __name__ == "__main__":
     for source_name, config in sources.items(): 
         try:
             file_path = os.path.join(raw_dir, f"{source_name}-{datetime.now(timezone.utc).strftime('%Y-%m-%d_%H-%M')}.json")
-            
-            token = None
-
-            if config.get("token_env"):
-                token = os.getenv(config.get("token_env"))
-                if not token:
-                    raise ValueError("Token NOT FOUND in .env")
-                config["parameters"]["appid"] = token
-
-            if token:
-                config["parameters"]["appid"] = token
 
             raw_data = fetch_data(config)
             json_data = parse_data(raw_data)
             save_data(json_data, file_path)
-            # loadToDB(file_path)
             success_count += 1
             logger.info("API [ %s ] -- done", source_name)
         except Exception as e:
