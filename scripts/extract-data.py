@@ -26,8 +26,6 @@ CONFIG_PATH = PROJECT_ROOT.joinpath('config', 'source.yml')
 RAW_DIR = PROJECT_ROOT.joinpath('data', 'raw')
 
 
-
-
 def read_config() -> dict:
 
     if not CONFIG_PATH.exists():
@@ -46,8 +44,9 @@ def read_config() -> dict:
 @timeit_decorator
 @handle_error
 def fetch_data(
-        url: str, parameters: dict, timeout: int
-    ) -> str:
+        url: str,
+        parameters: dict,
+        timeout: int) -> str:
 
     logger.info("Making a request to a URL: %s", url)
 
@@ -79,8 +78,7 @@ def fetch_data(
 
 @handle_error
 def parse_data(
-        raw_data: str
-    ) -> Any:
+        raw_data: str) -> Any:
     try:
         json_data = json.loads(raw_data)
         logger.info("JSON parsed SUCCESSFULLY")
@@ -89,14 +87,22 @@ def parse_data(
         raise ValueError("API didn't return JSON") from e
     return json_data
 
-@handle_error
-def save_data(
-        json_data, file_path: str
-    ) -> None:
-    with open(file_path, 'w', encoding='UTF-8') as file:
-        json.dump(json_data, file, ensure_ascii=False)
+def data_dump(
+        storage: dict,
+        source_name: str,
+        json_data: dict) -> None:
 
-    logger.info("Data saved to %s", file_path)
+    all_raw_data[source_name] = json_data
+    logger.debug('Data for [ %s ] collected in memory', source_name)
+
+@handle_error
+def save_batch(
+        storage: dict,
+        file_path: str) -> None:
+    with open(file_path, 'w', encoding='UTF-8') as file:
+        json.dump(storage, file, ensure_ascii=False)
+
+    logger.info("Batch saved to %s", file_path)
 
 
 if __name__ == "__main__":
@@ -109,6 +115,7 @@ if __name__ == "__main__":
 
     RAW_DIR.mkdir(parents=True, exist_ok=True)
 
+    all_raw_data = {}
     success_count = 0
     failed_sources = []
 
@@ -132,9 +139,11 @@ if __name__ == "__main__":
 
             raw_data = fetch_data(url, parameters, timeout)
             json_data = parse_data(raw_data)
-            save_data(json_data, file_path)
+            data_dump(all_raw_data, source_name, json_data)
+
             success_count += 1
             logger.info("API [ %s ] -- done", source_name)
+    save_batch(all_raw_data, file_path)
         except Exception as e:
             logger.error("API [ %s ] -- failed with error: %s", source_name, e)
             failed_sources.append(source_name)
