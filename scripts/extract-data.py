@@ -100,7 +100,7 @@ def save_batch(
         storage: dict,
         file_path: str) -> None:
     with open(file_path, 'w', encoding='UTF-8') as file:
-        json.dump(storage, file, ensure_ascii=False)
+        json.dump(storage, file, ensure_ascii=False, indent=2)
 
     logger.info("Batch saved to %s", file_path)
 
@@ -115,6 +115,7 @@ if __name__ == "__main__":
 
     RAW_DIR.mkdir(parents=True, exist_ok=True)
 
+    save_time = datetime.now(timezone.utc).strftime('%Y-%m-%d_%H-%M')
     all_raw_data = {}
     success_count = 0
     failed_sources = []
@@ -143,10 +144,12 @@ if __name__ == "__main__":
 
             success_count += 1
             logger.info("API [ %s ] -- done", source_name)
-    save_batch(all_raw_data, file_path)
         except Exception as e:
             logger.error("API [ %s ] -- failed with error: %s", source_name, e)
             failed_sources.append(source_name)
+    if all_raw_data:
+        file_path = RAW_DIR / f'raw_batch_{save_time}.json'
+        save_batch(all_raw_data, str(file_path))
 
     
     logger.info("Result: SUCCESS - %s; FAILED - %s;", success_count, len(failed_sources))
