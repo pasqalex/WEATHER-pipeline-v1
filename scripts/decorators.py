@@ -1,20 +1,27 @@
 import logging
 import functools
 import time
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
 def timeit_decorator(function):
     @functools.wraps(function)
     def wrapper(*args, **kwargs):
-        logger.info(f"START {function.__name__}:")
+        logger.info(f"START [{function.__name__}]:")
 
-        start_time = time.perf_counter()
+        counter = time.perf_counter()
+        started_at = datetime.now(timezone.utc)
+
+        logger.info(f'Function [{function.__name__}] started at {started_at}')
 
         try:
             result = function(*args, **kwargs)
         finally:
-            logger.info(f'Function [{function.__name__}] finished in {time.perf_counter() - start_time:.4f} seconds')
+            logger.info(
+                f'Function [{function.__name__}] finished at '
+                f'{datetime.now(timezone.utc).isoformat()} in {time.perf_counter() - counter:.4f} seconds'
+                )
         return result
     return wrapper
 
