@@ -25,7 +25,7 @@ def configure_logging() -> None:
     handler1.addFilter(full_logs)
     handler1.setFormatter(
     logging.Formatter(
-            ("%(levelname)-4s | %(name)s | %(asctime)s | %(message)s")
+            ("%(levelname)-7s | %(name)s | %(asctime)s | %(message)s")
         )
     )
 
@@ -33,7 +33,7 @@ def configure_logging() -> None:
     handler2.setLevel(logging.ERROR)
     handler2.setFormatter(
         logging.Formatter(
-            ("%(levelname)-8s | %(name)s | %(asctime)s | %(message)s")
+            ("%(levelname)-7s | %(name)s | %(asctime)s | %(message)s")
         )
     )
 
