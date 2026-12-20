@@ -1,16 +1,12 @@
-import sys
-import os
 import pandas as pd
 import logging
 import json
 import pathlib
 
-from dotenv import load_dotenv
-from datetime import datetime
+from datetime import datetime, timezone
 from logging_config import configure_logging
 from decorators import timeit_decorator, retry, handle_error
 
-load_dotenv()
 configure_logging()
 
 BASE_DIR = pathlib.Path(__file__).resolve()
@@ -19,38 +15,69 @@ JSON_DIR = PROJECT_DIR / 'data' / 'raw'
 
 
 def transform_weather(file_path: str) -> DataFrame:
-    with open(file_path, 'r', encoding='utf-8') as f_i:
-        batch = json.load(f_i)
+    with open(file_path, 'r', encoding='utf-8') as f_o:
+        batch = json.load(f_o)
     
     rows = []
+
     if 'openweather' in batch:
-        openweather = batch['openweather']
+        open_weather = batch['openweather']
+
+        main = open_weather.get('main', {})
+        wind = open_weather.get('wind', {})
+        sys = open_weather.get('sys', {})
+        weather = open_weather.get('weather', {})
+
+        coord = open_weather.get('coord', {})
+
         rows.append({
             'source': 'openweather',
-            'city': openweather.get('name'),
-            'timestamp': pd.to_datetime(openweather.get('dt'), unit='s'),
-            'temperature': openweather.get('main', {}).get('temp'),
-            'humidity': openweather.get('main', {}).get('humidity'),
-            'wind_speed': openweather.get('wind', {}).get('speed'),
-            'wind_gust': openweather.get('wind', {}).get('gust')
+        
+            'description': weather[0].get('main'),
+            'timestamp': pd.to_datetime(open_weather.get('dt'), unit='s', utc=True),
+            # MAIN block:
+            'temperature': main.get('temp'),
+            'humidity': main.get('humidity'),
+            'pressure': main.get('pressure'),
+            # WIND block:
+            'wind_speed': wind.get('speed'),
+            'gust': wind.get('gust'),
+            # SYS block:
+            'country': sys.get('country'),
+            'sunrise': pd.to_datetime(sys.get('sunrise'), unit='s', utc=True),
+            'sunset': pd.to_datetime(sys.get('sunset'), unit='s', utc=True)
         })
 
-    openmeteo = batch.get('openmeteo')
-    if openmeteo:
-        current = openmeteo.get('current', {})
-        dt_openmeteo = pd.to_datetime(current.get('time'))
+
+    if 'openmeteo' in batch:
+        open_meteo = batch['openmeteo']
+
+        current = open_meteo.get('current', {})
+        daily = open_meteo.get('daily', {})
+        sunrise_om = pd.to_datetime(daily.get('sunrise')[0]).tz_localize(open_meteo.get('timezone')).tz_convert('UTC')
+        sunset_om = pd.to_datetime(daily.get('sunset')[0]).tz_localize(open_meteo.get('timezone')).tz_convert('UTC')
+
+        country_om = None
+
+        if round(coord.get('lon'), 0) == round(open_meteo.get('longitude'), 0) and round(coord.get('lat'), 0) == round(open_meteo.get('latitude'), 0):
+            country_om = sys.get('country')
 
         rows.append({
             'source': 'openmeteo',
-            'city': 'Otofuke',
-            'timestamp': dt_openmeteo,
+            
+            'country': country_om,
+            'timestamp': pd.to_datetime(current.get('time')).tz_localize(open_meteo.get('timezone')).tz_convert('UTC'),
+            # CURRENT block
             'temperature': current.get('temperature_2m'),
             'humidity': current.get('relative_humidity_2m'),
             'wind_speed': current.get('wind_speed_10m'),
-            'wind_gust': current.get('wind_gusts_10m'),
+            'gust': current.get('wind_gusts_10m'),
+            # DAILY block   
+            'sunrise': sunrise_om,
+            'sunset': sunset_om
         })
+    df = pd.DataFrame(rows)  
 
-    df = pd.DataFrame(rows)
     return df
 
 if __name__ == '__main__':
