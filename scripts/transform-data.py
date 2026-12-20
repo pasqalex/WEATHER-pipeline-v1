@@ -13,12 +13,19 @@ BASE_DIR = pathlib.Path(__file__).resolve()
 PROJECT_DIR = BASE_DIR.parents[1]
 JSON_DIR = PROJECT_DIR / 'data' / 'raw'
 
+logger = logging.getLogger(__name__)
 
 def transform_weather(file_path: str) -> DataFrame:
     with open(file_path, 'r', encoding='utf-8') as f_o:
         batch = json.load(f_o)
     
     rows = []
+
+    run_time = batch.get('_meta', {}).get('run_time')
+
+    if not run_time:
+        logger.warning("Batch didn't have _meta.run_time!")
+        run_time = pd.NaT
 
     if 'openweather' in batch:
         open_weather = batch['openweather']
@@ -34,7 +41,7 @@ def transform_weather(file_path: str) -> DataFrame:
             'source': 'openweather',
         
             'description': weather[0].get('main'),
-            'timestamp': pd.to_datetime(open_weather.get('dt'), unit='s', utc=True),
+            'timestamp': pd.to_datetime(run_time, utc=True),
             # MAIN block:
             'temperature': main.get('temp'),
             'humidity': main.get('humidity'),
@@ -66,7 +73,7 @@ def transform_weather(file_path: str) -> DataFrame:
             'source': 'openmeteo',
             
             'country': country_om,
-            'timestamp': pd.to_datetime(current.get('time')).tz_localize(open_meteo.get('timezone')).tz_convert('UTC'),
+            'timestamp': pd.to_datetime(run_time, utc=True), #pd.to_datetime(current.get('time')).tz_localize(open_meteo.get('timezone')).tz_convert('UTC')
             # CURRENT block
             'temperature': current.get('temperature_2m'),
             'humidity': current.get('relative_humidity_2m'),
