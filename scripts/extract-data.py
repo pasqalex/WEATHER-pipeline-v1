@@ -1,7 +1,7 @@
-import os
 import requests
 import logging
 import json
+import os
 import yaml
 import functools
 import sys
@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from urllib3.util.retry import Retry
 from requests.adapters import HTTPAdapter
 from datetime import datetime, timezone
+from typing import Any
 
 from logging_config import configure_logging
 from decorators import timeit_decorator, retry, handle_error
@@ -92,7 +93,7 @@ def data_dump(
         source_name: str,
         json_data: dict) -> None:
 
-    all_raw_data[source_name] = json_data
+    storage[source_name] = json_data
     logger.debug('Data for [ %s ] collected in memory', source_name)
 
 @handle_error
@@ -104,8 +105,9 @@ def save_batch(
 
     logger.info("Batch saved to %s", file_path)
 
-
 if __name__ == "__main__":
+
+    logger.info('\nExtraction starts here:')
 
     try:
         sources = read_config()
@@ -115,8 +117,10 @@ if __name__ == "__main__":
 
     RAW_DIR.mkdir(parents=True, exist_ok=True)
 
-    save_time = datetime.now(timezone.utc).strftime('%Y-%m-%d_%H-%M')
-    all_raw_data = {}
+    save_time_dt = datetime.now(timezone.utc)
+    save_time_dt_str = save_time_dt.strftime('%Y_%m-%d_%H_%M')
+    all_raw_data = {'_meta': {'run_time': save_time_dt.isoformat()}}
+
     success_count = 0
     failed_sources = []
 
@@ -136,8 +140,6 @@ if __name__ == "__main__":
                     raise ValueError(f'Token {token_name} NOT FOUND in .env')
                 parameters['appid'] = token
 
-            file_path = os.path.join(RAW_DIR, f"{source_name}-{datetime.now(timezone.utc).strftime('%Y-%m-%d_%H-%M')}.json")
-
             raw_data = fetch_data(url, parameters, timeout)
             json_data = parse_data(raw_data)
             data_dump(all_raw_data, source_name, json_data)
@@ -148,7 +150,7 @@ if __name__ == "__main__":
             logger.error("API [ %s ] -- failed with error: %s", source_name, e)
             failed_sources.append(source_name)
     if all_raw_data:
-        file_path = RAW_DIR / f'raw_batch_{save_time}.json'
+        file_path = RAW_DIR / f'raw_batch_{save_time_dt_str}.json'
         save_batch(all_raw_data, str(file_path))
 
     
